@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2048</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #faf8ef;
+    --grid-bg:  #bbada0;
+    --tile-00:  #cdc1b4;
+    --gap:      10px;
+    --radius:   6px;
+  }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px 10px 40px;
+    user-select: none;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 14px;
+  }
+  .title {
+    font-size: 62px;
+    font-weight: 900;
+    color: #776e65;
+    line-height: 1;
+  }
+  .scores {
+    display: flex;
+    gap: 8px;
+  }
+  .score-box {
+    background: #bbada0;
+    border-radius: var(--radius);
+    padding: 6px 18px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .score-box .lbl {
+    font-size: 11px;
+    font-weight: 800;
+    color: #eee4da;
+    letter-spacing: 1px;
+  }
+  .score-box .val {
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  /* ── Sub-header ── */
+  .subheader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 500px;
+    margin-bottom: 16px;
+  }
+  .tagline { font-size: 14px; color: #776e65; font-weight: 700; }
+  .btn-new {
+    background: #8f7a66;
+    color: #f9f6f2;
+    border: none;
+    border-radius: var(--radius);
+    padding: 10px 20px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-new:hover { background: #7a6858; }
+
+  /* ── Grid ── */
+  .grid-wrap {
+    position: relative;
+    background: var(--grid-bg);
+    border-radius: 8px;
+    padding: var(--gap);
+    width: min(500px, 95vw);
+    aspect-ratio: 1;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--gap);
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ── Tiles ── */
+  .cell {
+    background: var(--tile-00);
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tile {
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(20px, 5vw, 42px);
+    font-weight: 900;
+    transition: background .08s, color .08s;
+    animation: pop .1s ease-out;
+  }
+  @keyframes pop {
+    0%   { transform: scale(.85); }
+    60%  { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  /* Tile colour map */
+  .t0    { background: #cdc1b4; }
+  .t2    { background: #eee4da; color: #776e65; }
+  .t4    { background: #ede0c8; color: #776e65; }
+  .t8    { background: #f2b179; color: #f9f6f2; }
+  .t16   { background: #f59563; color: #f9f6f2; }
+  .t32   { background: #f67c5f; color: #f9f6f2; }
+  .t64   { background: #f65e3b; color: #f9f6f2; }
+  .t128  { background: #edcf72; color: #f9f6f2; font-size: clamp(16px, 4vw, 36px); }
+  .t256  { background: #edcc61; color: #f9f6f2; font-size: clamp(16px, 4vw, 36px); }
+  .t512  { background: #edc850; color: #f9f6f2; font-size: clamp(16px, 4vw, 36px); }
+  .t1024 { background: #edc53f; color: #f9f6f2; font-size: clamp(13px, 3.5vw, 30px); }
+  .t2048 { background: #edc22e; color: #f9f6f2; font-size: clamp(13px, 3.5vw, 30px); }
+  .tBig  { background: #3c3a32; color: #f9f6f2; font-size: clamp(11px, 3vw, 26px); }
+
+  /* ── Overlay ── */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    background: rgba(238,228,218,.87);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .overlay h2 { font-size: 52px; font-weight: 900; color: #776e65; }
+  .overlay p  { font-size: 18px; font-weight: 700; color: #776e65; }
+  .overlay .btn-new {
+    margin-top: 10px;
+    font-size: 16px;
+    padding: 12px 30px;
+    background: #8f7a66;
+  }
+
+  /* ── Instructions ── */
+  .instructions {
+    margin-top: 20px;
+    font-size: 13px;
+    color: #776e65;
+    font-weight: 700;
+    text-align: center;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title">2048</div>
+  <div class="scores">
+    <div class="score-box">
+      <div class="lbl">SCORE</div>
+      <div class="val" id="score">0</div>
+    </div>
+    <div class="score-box">
+      <div class="lbl">BEST</div>
+      <div class="val" id="best">0</div>
+    </div>
+  </div>
+</div>
+
+<div class="subheader">
+  <div class="tagline">Join the tiles, reach <strong>2048!</strong></div>
+  <button class="btn-new" onclick="newGame()">New Game</button>
+</div>
+
+<div class="grid-wrap">
+  <div class="grid" id="grid"></div>
+  <div class="overlay" id="overlay">
+    <h2 id="overlay-title">Game Over!</h2>
+    <p  id="overlay-sub">No more moves available.</p>
+    <button class="btn-new" onclick="newGame()">Try Again</button>
+  </div>
+</div>
+
+<div class="instructions">
+  Use <strong>Arrow Keys</strong> or <strong>WASD</strong> to move tiles.<br>
+  Swipe on mobile. Press <strong>R</strong> to restart.
+</div>
+
+<script>
+// ────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────
+const SIZE = 4;
+let grid = [], score = 0, best = 0, over = false, won = false;
+
+// ────────────────────────────────────────────
+// GRID LOGIC
+// ────────────────────────────────────────────
+function emptyGrid() {
+  return Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+}
+
+function spawnTile() {
+  const empty = [];
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      if (grid[r][c] === 0) empty.push([r, c]);
+  if (!empty.length) return;
+  const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+  grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+}
+
+function slideRow(row) {
+  const tiles = row.filter(v => v !== 0);
+  const result = [];
+  let delta = 0, skip = false;
+  for (let i = 0; i < tiles.length; i++) {
+    if (skip) { skip = false; continue; }
+    if (i + 1 < tiles.length && tiles[i] === tiles[i + 1]) {
+      const merged = tiles[i] * 2;
+      result.push(merged);
+      delta += merged;
+      skip = true;
+    } else {
+      result.push(tiles[i]);
+    }
+  }
+  while (result.length < SIZE) result.push(0);
+  return { row: result, delta };
+}
+
+function move(dir) {
+  if (over || won) return false;
+  const prev = grid.map(r => [...r]);
+  let changed = false;
+
+  const applyRows = (fn) => {
+    for (let r = 0; r < SIZE; r++) {
+      const transformed = fn(grid[r]);
+      const { row, delta } = slideRow(transformed);
+      const restored = fn(row); // inverse for right
+      for (let c = 0; c < SIZE; c++) grid[r][c] = restored[c];
+      score += delta;
+    }
+  };
+
+  const applyTransposed = (rowFn) => {
+    const t = transpose(grid);
+    const tmp = t.map(r => rowFn ? rowFn(r) : r);
+    let d = 0;
+    for (let r = 0; r < SIZE; r++) {
+      const { row, delta } = slideRow(tmp[r]);
+      tmp[r] = rowFn ? rowFn(row) : row;
+      d += delta;
+    }
+    const back = transpose(tmp);
+    for (let r = 0; r < SIZE; r++)
+      for (let c = 0; c < SIZE; c++) grid[r][c] = back[r][c];
+    score += d;
+  };
+
+  if (dir === 'left')  applyRows(r => r);
+  if (dir === 'right') applyRows(r => [...r].reverse(), true);
+  if (dir === 'up')    applyTransposed(null);
+  if (dir === 'down')  applyTransposed(r => [...r].reverse());
+
+  // Fix: right dir restore needed separately
+  if (dir === 'right') {
+    // handled by reversal in applyRows — already correct above
+  }
+
+  const same = prev.every((row, r) => row.every((v, c) => v === grid[r][c]));
+  if (same) return false;
+
+  if (score > best) best = score;
+  spawnTile();
+  checkState();
+  render();
+  return true;
+}
+
+// Simpler direct move implementation
+function doMove(dir) {
+  if (over || won) return;
+  const prev = JSON.stringify(grid);
+
+  if (dir === 'left')  moveLeft();
+  if (dir === 'right') { flipH(); moveLeft(); flipH(); }
+  if (dir === 'up')    { transposeGrid(); moveLeft(); transposeGrid(); }
+  if (dir === 'down')  { transposeGrid(); flipH(); moveLeft(); flipH(); transposeGrid(); }
+
+  if (JSON.stringify(grid) !== prev) {
+    if (score > best) best = score;
+    spawnTile();
+    checkState();
+    render();
+  }
+}
+
+function moveLeft() {
+  for (let r = 0; r < SIZE; r++) {
+    const { row, delta } = slideRow(grid[r]);
+    grid[r] = row;
+    score += delta;
+  }
+}
+
+function flipH() {
+  for (let r = 0; r < SIZE; r++) grid[r].reverse();
+}
+
+function transposeGrid() {
+  const t = emptyGrid();
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++) t[c][r] = grid[r][c];
+  grid = t;
+}
+
+function transpose(g) {
+  const t = emptyGrid();
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++) t[c][r] = g[r][c];
+  return t;
+}
+
+function checkState() {
+  if (grid.some(row => row.includes(2048))) { won = true; return; }
+  if (grid.some(row => row.includes(0))) return;
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++) {
+      const v = grid[r][c];
+      if ((c + 1 < SIZE && v === grid[r][c + 1]) ||
+          (r + 1 < SIZE && v === grid[r + 1][c])) return;
+    }
+  over = true;
+}
+
+// ────────────────────────────────────────────
+// RENDER
+// ────────────────────────────────────────────
+function tileClass(v) {
+  if (!v) return 't0';
+  if (v <= 2048) return 't' + v;
+  return 'tBig';
+}
+
+function render() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('best').textContent  = best;
+
+  const gridEl = document.getElementById('grid');
+  gridEl.innerHTML = '';
+
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const v    = grid[r][c];
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      if (v) {
+        const tile = document.createElement('div');
+        tile.className = `tile ${tileClass(v)}`;
+        tile.textContent = v;
+        cell.appendChild(tile);
+      }
+      gridEl.appendChild(cell);
+    }
+  }
+
+  const overlay = document.getElementById('overlay');
+  if (over || won) {
+    overlay.classList.add('show');
+    document.getElementById('overlay-title').textContent = won ? '🎉 You Win!' : 'Game Over!';
+    document.getElementById('overlay-sub').textContent   =
+      won ? `Score: ${score}` : `No more moves. Score: ${score}`;
+  } else {
+    overlay.classList.remove('show');
+  }
+}
+
+// ────────────────────────────────────────────
+// NEW GAME
+// ────────────────────────────────────────────
+function newGame() {
+  grid  = emptyGrid();
+  score = 0;
+  over  = false;
+  won   = false;
+  spawnTile();
+  spawnTile();
+  render();
+}
+
+// ────────────────────────────────────────────
+// INPUT
+// ────────────────────────────────────────────
+const KEY_MAP = {
+  ArrowLeft: 'left',  a: 'left',
+  ArrowRight: 'right', d: 'right',
+  ArrowUp:   'up',    w: 'up',
+  ArrowDown: 'down',  s: 'down',
+};
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') { newGame(); return; }
+  const dir = KEY_MAP[e.key];
+  if (dir) { e.preventDefault(); doMove(dir); }
+});
+
+// Touch / swipe support
+let touchStart = null;
+document.addEventListener('touchstart', e => {
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if (!touchStart) return;
+  const dx = e.changedTouches[0].clientX - touchStart.x;
+  const dy = e.changedTouches[0].clientY - touchStart.y;
+  touchStart = null;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  if (Math.abs(dx) > Math.abs(dy))
+    doMove(dx > 0 ? 'right' : 'left');
+  else
+    doMove(dy > 0 ? 'down' : 'up');
+}, { passive: true });
+
+// ────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────
+newGame();
+</script>
+</body>
+</html>
